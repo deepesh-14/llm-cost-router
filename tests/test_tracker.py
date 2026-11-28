@@ -1,5 +1,3 @@
-"""Tests for the cost & latency tracker module (Stage 5)."""
-
 from __future__ import annotations
 
 import uuid
@@ -70,7 +68,7 @@ def test_tracker_record_stats_and_reset():
 
     hist = tracker.history(limit=10)
     assert len(hist) == 2
-    assert hist[0].query == "What is 2 plus 2?"  # newest first
+    assert hist[0].query == "What is 2 plus 2?"
 
     tracker.reset()
     assert tracker.stats().total_requests == 0

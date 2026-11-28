@@ -1,12 +1,9 @@
-"""Pydantic schemas for requests, responses, and internal data transfer."""
-
 from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
 
 class QueryRequest(BaseModel):
-    """Incoming user query."""
 
     query: str = Field(..., min_length=1, description="The user's question or prompt")
     use_cache: bool = Field(default=True, description="Whether to check/store semantic cache")
@@ -16,7 +13,6 @@ class QueryRequest(BaseModel):
 
 
 class QueryResponse(BaseModel):
-    """Full response returned to the caller."""
 
     query: str = Field(..., description="Original query")
     response: str = Field(..., description="LLM-generated answer")
@@ -45,7 +41,6 @@ class QueryResponse(BaseModel):
 
 
 class RoutingDecision(BaseModel):
-    """Result of classifying a query's complexity and choosing a model."""
 
     complexity: str = Field(..., description="'simple' or 'complex'")
     selected_model: str = Field(..., description="Target Ollama model name")
@@ -55,7 +50,6 @@ class RoutingDecision(BaseModel):
 
 
 class CacheLookupResult(BaseModel):
-    """Result returned when a semantic cache hit occurs."""
 
     matched_query: str
     response: str
@@ -65,7 +59,6 @@ class CacheLookupResult(BaseModel):
 
 
 class CacheStats(BaseModel):
-    """Summary statistics for the semantic cache."""
 
     total_entries: int = Field(default=0, ge=0)
     collection_name: str
@@ -74,7 +67,6 @@ class CacheStats(BaseModel):
 
 
 class RequestLogEntry(BaseModel):
-    """Recorded metrics for a single processed query."""
 
     timestamp: float
     query: str
@@ -90,7 +82,6 @@ class RequestLogEntry(BaseModel):
 
 
 class TrackerStats(BaseModel):
-    """Aggregate cost, latency, routing, and cache performance metrics."""
 
     total_requests: int = 0
     cache_hits: int = 0
@@ -109,14 +100,12 @@ class TrackerStats(BaseModel):
 
 
 class StatsResponse(BaseModel):
-    """Combined tracker and semantic cache statistics."""
 
     tracker: TrackerStats
     cache: CacheStats
 
 
 class ConfigResponse(BaseModel):
-    """Current runtime router and cache configuration."""
 
     simple_model: str
     complex_model: str
@@ -127,14 +116,12 @@ class ConfigResponse(BaseModel):
 
 
 class ConfigUpdateRequest(BaseModel):
-    """Fields that can be tuned at runtime."""
 
     cache_similarity_threshold: float | None = Field(default=None, ge=0.0, le=1.0)
     complexity_word_threshold: int | None = Field(default=None, ge=1, le=500)
 
 
 class TokenUsage(BaseModel):
-    """Token usage statistics for a single inference call."""
 
     prompt_tokens: int = Field(default=0, ge=0)
     completion_tokens: int = Field(default=0, ge=0)
@@ -142,7 +129,6 @@ class TokenUsage(BaseModel):
 
 
 class ModelInfo(BaseModel):
-    """Metadata about an available model."""
 
     name: str
     role: str = Field(..., description="'simple' or 'complex'")

@@ -1,5 +1,3 @@
-"""Smoke test — verify config loads and project imports work."""
-
 from app.config import settings
 
 

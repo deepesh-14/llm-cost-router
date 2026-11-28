@@ -1,5 +1,3 @@
-"""Stage 5 — Interactive demo: Cost & Latency Tracking Report."""
-
 from __future__ import annotations
 
 from app.cache import SemanticCache
@@ -8,9 +6,9 @@ from app.tracker import CostTracker
 
 DEMO_QUERIES = [
     "What is the capital of France?",
-    "What is the capital city of France?",  # Cache HIT
+    "What is the capital city of France?",
     "Compare REST and GraphQL APIs and explain their trade-offs.",
-    "Compare REST vs GraphQL APIs and explain their trade-offs",  # Cache HIT
+    "Compare REST vs GraphQL APIs and explain their trade-offs",
     "What is 9 * 12?",
 ]
 
@@ -20,7 +18,6 @@ def print_divider(char: str = "─", width: int = 70) -> None:
 
 
 def run_demo() -> None:
-    """Run a batch of queries and print a cost & latency summary report."""
     print()
     print_divider("═")
     print("  🚀  Cost-Aware LLM Router — Stage 5: Cost & Latency Tracking")

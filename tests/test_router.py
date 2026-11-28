@@ -1,5 +1,3 @@
-"""Tests for the query complexity router (Stage 4)."""
-
 from __future__ import annotations
 
 import uuid
@@ -58,13 +56,13 @@ def test_route_and_answer_uses_cache_on_hit():
     )
 
     with patch("app.router.generate_response", return_value=fake_response) as mock_gen:
-        # First call -> miss -> calls generate_response with complex_model
+
         first = route_and_answer("Compare SQL and NoSQL databases", cache=cache)
         assert first.cache_hit is False
         assert first.model_used == settings.complex_model
         assert mock_gen.call_count == 1
 
-        # Similar query -> hit -> does NOT call generate_response
+
         second = route_and_answer("Compare SQL vs NoSQL databases", cache=cache)
         assert second.cache_hit is True
         assert second.similarity_score is not None and second.similarity_score >= 0.80

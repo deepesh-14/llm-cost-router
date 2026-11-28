@@ -1,12 +1,3 @@
-"""Semantic cache using ChromaDB + Sentence-Transformers.
-
-This module provides:
-- cosine_similarity(): Compute cosine similarity between two embedding vectors.
-- SemanticCache: Stores query embeddings and answers in ChromaDB and retrieves
-  cached responses when a new query is semantically similar above a threshold.
-- get_cache(): Return a lazily-initialized default SemanticCache singleton.
-"""
-
 from __future__ import annotations
 
 import time
@@ -20,20 +11,16 @@ from sentence_transformers import SentenceTransformer
 from app.config import settings
 from app.schemas import CacheLookupResult, CacheStats
 
-# Module-level embedder cache so repeated SemanticCache instances (e.g. in tests)
-# reuse the loaded SentenceTransformer weights instead of reloading from disk.
 _EMBEDDER_CACHE: dict[str, SentenceTransformer] = {}
 
 
 def _get_embedder(model_name: str) -> SentenceTransformer:
-    """Load (or return cached) SentenceTransformer model."""
     if model_name not in _EMBEDDER_CACHE:
         _EMBEDDER_CACHE[model_name] = SentenceTransformer(model_name)
     return _EMBEDDER_CACHE[model_name]
 
 
 def cosine_similarity(vec_a: list[float] | np.ndarray, vec_b: list[float] | np.ndarray) -> float:
-    """Compute cosine similarity between two vectors in [-1.0, 1.0]."""
     a = np.asarray(vec_a, dtype=np.float32)
     b = np.asarray(vec_b, dtype=np.float32)
     denom = float(np.linalg.norm(a) * np.linalg.norm(b))
@@ -43,14 +30,13 @@ def cosine_similarity(vec_a: list[float] | np.ndarray, vec_b: list[float] | np.n
 
 
 class SemanticCache:
-    """Vector-backed semantic cache using ChromaDB and Sentence-Transformers."""
 
     def __init__(
         self,
         collection_name: str | None = None,
         similarity_threshold: float | None = None,
         embedding_model: str | None = None,
-        persist_dir: str | None = ...,  # type: ignore[assignment]
+        persist_dir: str | None = ...,
     ) -> None:
         self.collection_name = collection_name or settings.cache_collection_name
         self.similarity_threshold = (
@@ -78,7 +64,6 @@ class SemanticCache:
         )
 
     def embed(self, text: str) -> list[float]:
-        """Generate a normalized embedding vector for *text*."""
         normalized = " ".join(text.strip().split())
         vector = self._embedder.encode(normalized, normalize_embeddings=True)
         return vector.tolist()
@@ -88,11 +73,6 @@ class SemanticCache:
         query: str,
         threshold: float | None = None,
     ) -> CacheLookupResult | None:
-        """Search for a semantically similar cached query.
-
-        Returns a ``CacheLookupResult`` if the closest match meets or exceeds
-        ``threshold`` (defaulting to ``self.similarity_threshold``), else ``None``.
-        """
         if self._collection.count() == 0:
             return None
 
@@ -114,7 +94,7 @@ class SemanticCache:
         if not distances or not distances[0]:
             return None
 
-        # ChromaDB cosine distance = 1 - cosine_similarity
+
         distance = float(distances[0][0])
         similarity = round(max(-1.0, min(1.0, 1.0 - distance)), 4)
 
@@ -139,7 +119,6 @@ class SemanticCache:
         model_used: str,
         complexity: str = "unknown",
     ) -> str:
-        """Embed *query* and store it along with its response metadata."""
         normalized = " ".join(query.strip().split())
         entry_id = str(uuid.uuid4())
         embedding = self.embed(normalized)
@@ -160,7 +139,6 @@ class SemanticCache:
         return entry_id
 
     def clear(self) -> int:
-        """Delete all cached entries and return the number of entries removed."""
         count = self._collection.count()
         if count > 0:
             self._client.delete_collection(name=self.collection_name)
@@ -171,7 +149,6 @@ class SemanticCache:
         return count
 
     def stats(self) -> CacheStats:
-        """Return summary statistics for this cache instance."""
         return CacheStats(
             total_entries=self._collection.count(),
             collection_name=self.collection_name,
@@ -184,7 +161,6 @@ _default_cache: SemanticCache | None = None
 
 
 def get_cache() -> SemanticCache:
-    """Return the lazily-initialized default ``SemanticCache`` singleton."""
     global _default_cache
     if _default_cache is None:
         _default_cache = SemanticCache()

@@ -1,5 +1,3 @@
-"""Streamlit frontend dashboard for the Cost-Aware LLM Router."""
-
 from __future__ import annotations
 
 import os
@@ -17,7 +15,6 @@ st.set_page_config(
 
 
 def api_get(path: str, timeout: float = 5.0) -> dict | list | None:
-    """Perform a GET request against the FastAPI backend."""
     try:
         resp = httpx.get(f"{API_BASE_URL}{path}", timeout=timeout)
         resp.raise_for_status()
@@ -27,29 +24,23 @@ def api_get(path: str, timeout: float = 5.0) -> dict | list | None:
 
 
 def api_post(path: str, payload: dict | None = None, timeout: float = 120.0) -> dict | None:
-    """Perform a POST request against the FastAPI backend."""
     resp = httpx.post(f"{API_BASE_URL}{path}", json=payload or {}, timeout=timeout)
     resp.raise_for_status()
     return resp.json()
 
 
 def api_patch(path: str, payload: dict, timeout: float = 5.0) -> dict | None:
-    """Perform a PATCH request against the FastAPI backend."""
     resp = httpx.patch(f"{API_BASE_URL}{path}", json=payload, timeout=timeout)
     resp.raise_for_status()
     return resp.json()
 
 
 def api_delete(path: str, timeout: float = 5.0) -> dict | None:
-    """Perform a DELETE request against the FastAPI backend."""
     resp = httpx.delete(f"{API_BASE_URL}{path}", timeout=timeout)
     resp.raise_for_status()
     return resp.json()
 
 
-# ---------------------------------------------------------------------------
-# Sidebar — Connection status, runtime config, and controls
-# ---------------------------------------------------------------------------
 with st.sidebar:
     st.title("Router Controls")
     health = api_get("/health")
@@ -119,9 +110,6 @@ with st.sidebar:
             st.rerun()
 
 
-# ---------------------------------------------------------------------------
-# Main Dashboard
-# ---------------------------------------------------------------------------
 st.title("Cost-Aware LLM Router")
 st.caption(
     "Semantic Caching (ChromaDB) • Intelligent Model Routing (Ollama) • "
@@ -155,9 +143,7 @@ m5.metric(
 
 st.divider()
 
-# ---------------------------------------------------------------------------
-# Query Playground
-# ---------------------------------------------------------------------------
+
 st.subheader("Query Playground")
 
 sample_cols = st.columns(3)
@@ -228,9 +214,7 @@ if "last_result" in st.session_state and st.session_state["last_result"]:
 
 st.divider()
 
-# ---------------------------------------------------------------------------
-# Analytics & Request History
-# ---------------------------------------------------------------------------
+
 col_chart, col_hist = st.columns([1, 2])
 
 with col_chart:

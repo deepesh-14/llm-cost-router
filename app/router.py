@@ -1,12 +1,3 @@
-"""Query complexity router — selects the right model for the job.
-
-This module provides:
-- classify_complexity(): Heuristic complexity classifier (word count, keywords,
-  multi-question / technical signals) returning a RoutingDecision.
-- route_and_answer(): Full pipeline combining SemanticCache -> Complexity Router
-  -> LLM generation -> Cache storage -> CostTracker recording.
-"""
-
 from __future__ import annotations
 
 import re
@@ -31,7 +22,6 @@ _TECHNICAL_SIGNALS = (
 
 
 def classify_complexity(query: str) -> RoutingDecision:
-    """Classify *query* as ``'simple'`` or ``'complex'`` and pick a model."""
     normalized = " ".join(query.strip().split())
     lowered = normalized.lower()
     words = normalized.split()
@@ -85,14 +75,6 @@ def route_and_answer(
     track: bool = True,
     force_model: str | None = None,
 ) -> QueryResponse:
-    """Execute the full Cost-Aware LLM Router pipeline for *query*.
-
-    1. Check semantic cache (if ``use_cache=True``).
-    2. On cache miss, classify query complexity and select target model.
-    3. Generate response via Ollama/LangChain.
-    4. Store new response in semantic cache (if ``use_cache=True``).
-    5. Record metrics in ``CostTracker`` (if ``track=True``).
-    """
     active_cache = cache if cache is not None else (get_cache() if use_cache else None)
     active_tracker = tracker if tracker is not None else (get_tracker() if track else None)
 

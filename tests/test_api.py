@@ -1,5 +1,3 @@
-"""Tests for the FastAPI REST endpoints (Stage 6)."""
-
 from __future__ import annotations
 
 import uuid
@@ -17,7 +15,6 @@ from app.tracker import CostTracker
 
 @pytest.fixture()
 def isolated_client():
-    """Provide a TestClient backed by an ephemeral cache and fresh tracker."""
     cache = SemanticCache(
         collection_name=f"test_api_{uuid.uuid4().hex}",
         similarity_threshold=0.85,

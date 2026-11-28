@@ -1,11 +1,3 @@
-"""Cost and latency tracker — records every inference call and computes savings.
-
-This module provides:
-- estimate_cost(): Calculate actual vs. baseline (always-complex) USD cost.
-- CostTracker: Thread-safe in-memory tracker for latency, tokens, routing, and cost.
-- get_tracker(): Return the default CostTracker singleton.
-"""
-
 from __future__ import annotations
 
 import threading
@@ -20,11 +12,6 @@ def estimate_cost(
     token_usage: TokenUsage | None,
     cache_hit: bool,
 ) -> tuple[float, float]:
-    """Return ``(actual_cost_usd, baseline_cost_usd)`` for a single request.
-
-    Baseline cost assumes every query would have been sent to
-    ``settings.complex_model`` without caching or routing.
-    """
     prompt_tokens = token_usage.prompt_tokens if token_usage else 0
     completion_tokens = token_usage.completion_tokens if token_usage else 0
 
@@ -48,14 +35,12 @@ def estimate_cost(
 
 
 class CostTracker:
-    """Thread-safe tracker for request metrics, latency, and cost savings."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._entries: list[RequestLogEntry] = []
 
     def record(self, response: QueryResponse) -> QueryResponse:
-        """Compute cost/savings for *response*, log it, and return updated *response*."""
         actual_cost, baseline_cost = estimate_cost(
             model_used=response.model_used,
             token_usage=response.token_usage,
@@ -88,7 +73,6 @@ class CostTracker:
         return response
 
     def stats(self) -> TrackerStats:
-        """Return aggregate statistics across all recorded requests."""
         with self._lock:
             entries = list(self._entries)
 
@@ -137,12 +121,10 @@ class CostTracker:
         )
 
     def history(self, limit: int = 50) -> list[RequestLogEntry]:
-        """Return the most recent *limit* recorded entries (newest first)."""
         with self._lock:
             return list(reversed(self._entries[-limit:]))
 
     def reset(self) -> None:
-        """Clear all recorded request entries."""
         with self._lock:
             self._entries.clear()
 
@@ -151,7 +133,6 @@ _default_tracker: CostTracker | None = None
 
 
 def get_tracker() -> CostTracker:
-    """Return the lazily-initialized default ``CostTracker`` singleton."""
     global _default_tracker
     if _default_tracker is None:
         _default_tracker = CostTracker()

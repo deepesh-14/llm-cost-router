@@ -26,7 +26,20 @@ class QueryResponse(BaseModel):
         default=None, description="The cached query that matched on a cache hit"
     )
     complexity: str = Field(default="unknown", description="Assessed query complexity (simple/complex)")
+    routing_reason: str | None = Field(
+        default=None, description="Human-readable explanation of the routing/cache decision"
+    )
     token_usage: TokenUsage | None = Field(default=None, description="Token counts if available")
+
+
+class RoutingDecision(BaseModel):
+    """Result of classifying a query's complexity and choosing a model."""
+
+    complexity: str = Field(..., description="'simple' or 'complex'")
+    selected_model: str = Field(..., description="Target Ollama model name")
+    word_count: int = Field(..., ge=0)
+    matched_keywords: list[str] = Field(default_factory=list)
+    reasons: list[str] = Field(default_factory=list)
 
 
 class CacheLookupResult(BaseModel):

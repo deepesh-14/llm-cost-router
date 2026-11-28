@@ -4,7 +4,7 @@ This module provides:
 - classify_complexity(): Heuristic complexity classifier (word count, keywords,
   multi-question / technical signals) returning a RoutingDecision.
 - route_and_answer(): Full pipeline combining SemanticCache -> Complexity Router
-  -> LLM generation -> Cache storage.
+  -> LLM generation -> Cache storage -> CostTracker recording.
 """
 
 from __future__ import annotations
@@ -15,7 +15,8 @@ import time
 from app.cache import SemanticCache, get_cache
 from app.config import settings
 from app.llm import generate_response
-from app.schemas import QueryResponse, RoutingDecision
+from app.schemas import QueryResponse, RoutingDecision, TokenUsage
+from app.tracker import CostTracker, get_tracker
 
 _TECHNICAL_SIGNALS = (
     "```",
@@ -79,7 +80,9 @@ def classify_complexity(query: str) -> RoutingDecision:
 def route_and_answer(
     query: str,
     cache: SemanticCache | None = None,
+    tracker: CostTracker | None = None,
     use_cache: bool = True,
+    track: bool = True,
     force_model: str | None = None,
 ) -> QueryResponse:
     """Execute the full Cost-Aware LLM Router pipeline for *query*.
@@ -88,15 +91,19 @@ def route_and_answer(
     2. On cache miss, classify query complexity and select target model.
     3. Generate response via Ollama/LangChain.
     4. Store new response in semantic cache (if ``use_cache=True``).
+    5. Record metrics in ``CostTracker`` (if ``track=True``).
     """
     active_cache = cache if cache is not None else (get_cache() if use_cache else None)
+    active_tracker = tracker if tracker is not None else (get_tracker() if track else None)
 
     if use_cache and active_cache is not None:
         cache_start = time.perf_counter()
         hit = active_cache.lookup(query)
         if hit is not None:
             elapsed_ms = (time.perf_counter() - cache_start) * 1000
-            return QueryResponse(
+            est_prompt = max(1, len(query) // 4)
+            est_completion = max(1, len(hit.response) // 4)
+            cached_result = QueryResponse(
                 query=query,
                 response=hit.response,
                 model_used=hit.model_used,
@@ -109,7 +116,15 @@ def route_and_answer(
                     f"Semantic cache hit (similarity={hit.similarity:.4f}, "
                     f"originally answered by {hit.model_used})"
                 ),
+                token_usage=TokenUsage(
+                    prompt_tokens=est_prompt,
+                    completion_tokens=est_completion,
+                    total_tokens=est_prompt + est_completion,
+                ),
             )
+            if track and active_tracker is not None:
+                active_tracker.record(cached_result)
+            return cached_result
 
     decision = classify_complexity(query)
     target_model = force_model or decision.selected_model
@@ -133,5 +148,8 @@ def route_and_answer(
             model_used=result.model_used,
             complexity=result.complexity,
         )
+
+    if track and active_tracker is not None:
+        active_tracker.record(result)
 
     return result

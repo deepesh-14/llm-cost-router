@@ -113,7 +113,7 @@ llm-cost-router/
 - [x] Stage 2 — LLM integration
 - [x] Stage 3 — Semantic caching
 - [x] Stage 4 — Intelligent model routing
-- [ ] Stage 5 — Cost & latency tracking
+- [x] Stage 5 — Cost & latency tracking
 - [ ] Stage 6 — FastAPI integration
 - [ ] Stage 7 — Frontend dashboard
 - [ ] Stage 8 — Testing & deployment

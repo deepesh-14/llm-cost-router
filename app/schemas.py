@@ -29,6 +29,12 @@ class QueryResponse(BaseModel):
     routing_reason: str | None = Field(
         default=None, description="Human-readable explanation of the routing/cache decision"
     )
+    estimated_cost_usd: float = Field(
+        default=0.0, ge=0.0, description="Estimated inference cost in USD ($0 on cache hit)"
+    )
+    cost_saved_usd: float = Field(
+        default=0.0, ge=0.0, description="Estimated savings vs. always using the complex model"
+    )
     token_usage: TokenUsage | None = Field(default=None, description="Token counts if available")
 
 
@@ -59,6 +65,41 @@ class CacheStats(BaseModel):
     collection_name: str
     similarity_threshold: float
     embedding_model: str
+
+
+class RequestLogEntry(BaseModel):
+    """Recorded metrics for a single processed query."""
+
+    timestamp: float
+    query: str
+    model_used: str
+    complexity: str
+    cache_hit: bool
+    similarity_score: float | None = None
+    response_time_ms: float
+    total_tokens: int = 0
+    estimated_cost_usd: float = 0.0
+    baseline_cost_usd: float = 0.0
+    cost_saved_usd: float = 0.0
+
+
+class TrackerStats(BaseModel):
+    """Aggregate cost, latency, routing, and cache performance metrics."""
+
+    total_requests: int = 0
+    cache_hits: int = 0
+    cache_misses: int = 0
+    cache_hit_rate: float = 0.0
+    simple_routed: int = 0
+    complex_routed: int = 0
+    total_tokens: int = 0
+    total_cost_usd: float = 0.0
+    baseline_cost_usd: float = 0.0
+    total_saved_usd: float = 0.0
+    savings_pct: float = 0.0
+    avg_latency_ms: float = 0.0
+    avg_cache_hit_latency_ms: float = 0.0
+    avg_llm_latency_ms: float = 0.0
 
 
 class TokenUsage(BaseModel):

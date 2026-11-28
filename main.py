@@ -1,17 +1,17 @@
-"""Stage 4 — Interactive demo: Semantic Cache + Intelligent Model Routing."""
+"""Stage 5 — Interactive demo: Cost & Latency Tracking Report."""
 
 from __future__ import annotations
 
-import textwrap
-
 from app.cache import SemanticCache
 from app.router import route_and_answer
+from app.tracker import CostTracker
 
 DEMO_QUERIES = [
-    "What is the capital of Japan?",
-    "Compare supervised and unsupervised machine learning and explain their trade-offs.",
-    "Compare supervised vs unsupervised machine learning and explain their trade-offs",  # Similar -> Cache HIT
-    "What is 15 * 4?",
+    "What is the capital of France?",
+    "What is the capital city of France?",  # Cache HIT
+    "Compare REST and GraphQL APIs and explain their trade-offs.",
+    "Compare REST vs GraphQL APIs and explain their trade-offs",  # Cache HIT
+    "What is 9 * 12?",
 ]
 
 
@@ -20,35 +20,39 @@ def print_divider(char: str = "─", width: int = 70) -> None:
 
 
 def run_demo() -> None:
-    """Demonstrate end-to-end cache lookup + complexity routing."""
+    """Run a batch of queries and print a cost & latency summary report."""
     print()
     print_divider("═")
-    print("  🚀  Cost-Aware LLM Router — Stage 4: Intelligent Model Routing")
+    print("  🚀  Cost-Aware LLM Router — Stage 5: Cost & Latency Tracking")
     print_divider("═")
     print()
 
     cache = SemanticCache(persist_dir=None)
+    tracker = CostTracker()
 
     for i, query in enumerate(DEMO_QUERIES, start=1):
-        print_divider()
-        print(f"📝 Query #{i}: {query}")
-        res = route_and_answer(query, cache=cache, use_cache=True)
-
-        badge = "⚡ CACHE HIT " if res.cache_hit else f"🧭 {res.complexity.upper():7s}"
-        print(f"  {badge} | model={res.model_used} | ⏱ {res.response_time_ms:,.2f} ms")
-        print(f"  💡 Reason: {res.routing_reason}")
-
-        wrapped = textwrap.fill(
-            res.response[:280],
-            width=66,
-            initial_indent="     ",
-            subsequent_indent="     ",
+        res = route_and_answer(query, cache=cache, tracker=tracker)
+        status = "⚡ HIT " if res.cache_hit else f"🧭 {res.complexity.upper():7s}"
+        print(
+            f"  #{i} {status} | {res.model_used:12s} | "
+            f"{res.response_time_ms:8.2f} ms | "
+            f"cost=${res.estimated_cost_usd:.6f} | saved=${res.cost_saved_usd:.6f}"
         )
-        print(wrapped)
-        print()
 
+    s = tracker.stats()
+    print()
     print_divider("═")
-    print(f"  ✅  Stage 4 complete — {cache.stats().total_entries} cached entries!")
+    print("  📊  Aggregate Cost & Latency Report")
+    print_divider("═")
+    print(f"  Total requests        : {s.total_requests}")
+    print(f"  Cache hits / misses   : {s.cache_hits} / {s.cache_misses} ({s.cache_hit_rate * 100:.1f}% hit rate)")
+    print(f"  Simple / Complex calls: {s.simple_routed} / {s.complex_routed}")
+    print(f"  Avg latency (overall) : {s.avg_latency_ms:,.2f} ms")
+    print(f"  Avg cache-hit latency : {s.avg_cache_hit_latency_ms:,.2f} ms")
+    print(f"  Avg LLM latency       : {s.avg_llm_latency_ms:,.2f} ms")
+    print(f"  Actual cost (est.)    : ${s.total_cost_usd:.6f}")
+    print(f"  Baseline cost (all 3B): ${s.baseline_cost_usd:.6f}")
+    print(f"  Total saved           : ${s.total_saved_usd:.6f} ({s.savings_pct:.1f}%)")
     print_divider("═")
     print()
 

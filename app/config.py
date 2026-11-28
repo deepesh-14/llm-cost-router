@@ -28,6 +28,12 @@ class Settings(BaseSettings):
         "how does,what are the differences,pros and cons,trade-offs"
     )
 
+    # Simulated cloud-equivalent pricing (USD per 1M tokens)
+    simple_input_cost_per_1m: float = 0.15
+    simple_output_cost_per_1m: float = 0.60
+    complex_input_cost_per_1m: float = 2.50
+    complex_output_cost_per_1m: float = 10.00
+
     # Server
     api_host: str = "0.0.0.0"
     api_port: int = 8000

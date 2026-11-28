@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     # Semantic cache
     cache_similarity_threshold: float = 0.85
     cache_collection_name: str = "query_cache"
+    embedding_model: str = "all-MiniLM-L6-v2"
+    chroma_persist_dir: str = "./chroma_data"
 
     # Complexity router
     complexity_word_threshold: int = 20

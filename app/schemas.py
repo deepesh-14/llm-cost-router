@@ -19,8 +19,33 @@ class QueryResponse(BaseModel):
     model_used: str = Field(..., description="Which Ollama model handled the query")
     response_time_ms: float = Field(..., description="End-to-end latency in milliseconds")
     cache_hit: bool = Field(default=False, description="Whether the answer came from cache")
+    similarity_score: float | None = Field(
+        default=None, description="Cosine similarity score on cache hit"
+    )
+    matched_query: str | None = Field(
+        default=None, description="The cached query that matched on a cache hit"
+    )
     complexity: str = Field(default="unknown", description="Assessed query complexity (simple/complex)")
     token_usage: TokenUsage | None = Field(default=None, description="Token counts if available")
+
+
+class CacheLookupResult(BaseModel):
+    """Result returned when a semantic cache hit occurs."""
+
+    matched_query: str
+    response: str
+    model_used: str
+    complexity: str = "unknown"
+    similarity: float = Field(..., ge=-1.0, le=1.0)
+
+
+class CacheStats(BaseModel):
+    """Summary statistics for the semantic cache."""
+
+    total_entries: int = Field(default=0, ge=0)
+    collection_name: str
+    similarity_threshold: float
+    embedding_model: str
 
 
 class TokenUsage(BaseModel):

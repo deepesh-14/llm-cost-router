@@ -1,0 +1,51 @@
+[project]
+name = "llm-cost-router"
+version = "0.1.0"
+description = "Cost-Aware LLM Router with Semantic Caching and Intelligent Model Routing"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    # LLM integration
+    "langchain>=0.3.0",
+    "langchain-ollama>=0.2.0",
+
+    # Embeddings
+    "sentence-transformers>=3.0.0",
+
+    # Vector store for semantic cache
+    "chromadb>=0.5.0",
+
+    # API framework
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+
+    # Data validation
+    "pydantic>=2.0.0",
+    "pydantic-settings>=2.0.0",
+
+    # Frontend
+    "streamlit>=1.38.0",
+
+    # Utilities
+    "httpx>=0.27.0",
+    "numpy>=1.26.0",
+    "python-dotenv>=1.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.24.0",
+    "ruff>=0.6.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"

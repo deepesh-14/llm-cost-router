@@ -9,6 +9,10 @@ class QueryRequest(BaseModel):
     """Incoming user query."""
 
     query: str = Field(..., min_length=1, description="The user's question or prompt")
+    use_cache: bool = Field(default=True, description="Whether to check/store semantic cache")
+    force_model: str | None = Field(
+        default=None, description="Optional model override (bypasses complexity router)"
+    )
 
 
 class QueryResponse(BaseModel):
@@ -100,6 +104,31 @@ class TrackerStats(BaseModel):
     avg_latency_ms: float = 0.0
     avg_cache_hit_latency_ms: float = 0.0
     avg_llm_latency_ms: float = 0.0
+
+
+class StatsResponse(BaseModel):
+    """Combined tracker and semantic cache statistics."""
+
+    tracker: TrackerStats
+    cache: CacheStats
+
+
+class ConfigResponse(BaseModel):
+    """Current runtime router and cache configuration."""
+
+    simple_model: str
+    complex_model: str
+    embedding_model: str
+    cache_similarity_threshold: float
+    complexity_word_threshold: int
+    complexity_keywords: list[str]
+
+
+class ConfigUpdateRequest(BaseModel):
+    """Fields that can be tuned at runtime."""
+
+    cache_similarity_threshold: float | None = Field(default=None, ge=0.0, le=1.0)
+    complexity_word_threshold: int | None = Field(default=None, ge=1, le=500)
 
 
 class TokenUsage(BaseModel):

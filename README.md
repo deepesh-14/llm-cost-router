@@ -110,7 +110,7 @@ llm-cost-router/
 ## Development Stages
 
 - [x] Stage 1 — Environment setup
-- [ ] Stage 2 — LLM integration
+- [x] Stage 2 — LLM integration
 - [ ] Stage 3 — Semantic caching
 - [ ] Stage 4 — Intelligent model routing
 - [ ] Stage 5 — Cost & latency tracking

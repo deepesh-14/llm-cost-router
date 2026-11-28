@@ -29,7 +29,9 @@ class QueryResponse(BaseModel):
     matched_query: str | None = Field(
         default=None, description="The cached query that matched on a cache hit"
     )
-    complexity: str = Field(default="unknown", description="Assessed query complexity (simple/complex)")
+    complexity: str = Field(
+        default="unknown", description="Assessed query complexity (simple/complex)"
+    )
     routing_reason: str | None = Field(
         default=None, description="Human-readable explanation of the routing/cache decision"
     )

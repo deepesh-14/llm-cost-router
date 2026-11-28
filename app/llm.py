@@ -15,7 +15,6 @@ from langchain_ollama import OllamaLLM
 from app.config import settings
 from app.schemas import ModelInfo, QueryResponse, TokenUsage
 
-
 # ---------------------------------------------------------------------------
 # LLM factory
 # ---------------------------------------------------------------------------

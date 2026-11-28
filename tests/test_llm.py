@@ -7,10 +7,9 @@ Skip slow: uv run pytest tests/ -v -m "not slow"
 
 import pytest
 
-from app.llm import generate_response, list_models
-from app.schemas import QueryResponse, ModelInfo
 from app.config import settings
-
+from app.llm import generate_response, list_models
+from app.schemas import ModelInfo, QueryResponse
 
 # ---------------------------------------------------------------------------
 # Unit tests (no network)

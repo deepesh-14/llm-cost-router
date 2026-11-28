@@ -45,7 +45,8 @@ def run_demo() -> None:
     print("  📊  Aggregate Cost & Latency Report")
     print_divider("═")
     print(f"  Total requests        : {s.total_requests}")
-    print(f"  Cache hits / misses   : {s.cache_hits} / {s.cache_misses} ({s.cache_hit_rate * 100:.1f}% hit rate)")
+    hit_pct = s.cache_hit_rate * 100
+    print(f"  Cache hits / misses   : {s.cache_hits} / {s.cache_misses} ({hit_pct:.1f}% hit rate)")
     print(f"  Simple / Complex calls: {s.simple_routed} / {s.complex_routed}")
     print(f"  Avg latency (overall) : {s.avg_latency_ms:,.2f} ms")
     print(f"  Avg cache-hit latency : {s.avg_cache_hit_latency_ms:,.2f} ms")

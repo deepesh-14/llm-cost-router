@@ -115,7 +115,7 @@ llm-cost-router/
 - [x] Stage 4 — Intelligent model routing
 - [x] Stage 5 — Cost & latency tracking
 - [x] Stage 6 — FastAPI integration
-- [ ] Stage 7 — Frontend dashboard
+- [x] Stage 7 — Frontend dashboard
 - [ ] Stage 8 — Testing & deployment
 
 ## License

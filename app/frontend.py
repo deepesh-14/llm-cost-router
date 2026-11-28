@@ -12,7 +12,6 @@ API_BASE_URL = os.getenv("API_BASE_URL", "http://localhost:8000")
 
 st.set_page_config(
     page_title="Cost-Aware LLM Router",
-    page_icon="🚀",
     layout="wide",
 )
 
@@ -52,7 +51,7 @@ def api_delete(path: str, timeout: float = 5.0) -> dict | None:
 # Sidebar — Connection status, runtime config, and controls
 # ---------------------------------------------------------------------------
 with st.sidebar:
-    st.title("⚙️ Router Controls")
+    st.title("Router Controls")
     health = api_get("/health")
     if health:
         st.success(f"Backend Connected ({API_BASE_URL})")
@@ -123,7 +122,7 @@ with st.sidebar:
 # ---------------------------------------------------------------------------
 # Main Dashboard
 # ---------------------------------------------------------------------------
-st.title("🚀 Cost-Aware LLM Router")
+st.title("Cost-Aware LLM Router")
 st.caption(
     "Semantic Caching (ChromaDB) • Intelligent Model Routing (Ollama) • "
     "Cost & Latency Optimization"
@@ -159,7 +158,7 @@ st.divider()
 # ---------------------------------------------------------------------------
 # Query Playground
 # ---------------------------------------------------------------------------
-st.subheader("💬 Query Playground")
+st.subheader("Query Playground")
 
 sample_cols = st.columns(3)
 samples = [
@@ -206,12 +205,12 @@ if "last_result" in st.session_state and st.session_state["last_result"]:
     res = st.session_state["last_result"]
     if res.get("cache_hit"):
         st.success(
-            f"⚡ **SEMANTIC CACHE HIT** — Similarity: `{res.get('similarity_score')}` "
+            f"**SEMANTIC CACHE HIT** — Similarity: `{res.get('similarity_score')}` "
             f"| Matched: *\"{res.get('matched_query')}\"*"
         )
     else:
         st.info(
-            f"🧭 **ROUTED TO {res.get('complexity', 'unknown').upper()} MODEL** "
+            f"**ROUTED TO {res.get('complexity', 'unknown').upper()} MODEL** "
             f"(`{res.get('model_used')}`)"
         )
 
@@ -235,7 +234,7 @@ st.divider()
 col_chart, col_hist = st.columns([1, 2])
 
 with col_chart:
-    st.subheader("📊 Routing Breakdown")
+    st.subheader("Routing Breakdown")
     breakdown = pd.DataFrame(
         {
             "Count": [
@@ -249,7 +248,7 @@ with col_chart:
     st.bar_chart(breakdown)
 
 with col_hist:
-    st.subheader("📜 Recent Request History")
+    st.subheader("Recent Request History")
     history = api_get("/history?limit=20") or []
     if history:
         df = pd.DataFrame(history)[

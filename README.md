@@ -1,152 +1,143 @@
-# Cost-Aware LLM Router
+# LLM Cost Router
 
-A production-style GenAI engineering system that reduces LLM inference cost and response latency using **Semantic Caching** and **Intelligent Model Routing**.
+A FastAPI service that sits in front of local Ollama models and avoids unnecessary model calls. It checks a semantic cache first, and on a miss it picks a small or large model based on how complex the prompt looks. A Streamlit dashboard shows latency, cache hit rate and estimated savings.
 
-## Key Concepts
+I built this to learn how caching and routing affect LLM latency and cost, and where the simple approaches break down.
 
-1. **Semantic Caching** — Embeds incoming queries with `all-MiniLM-L6-v2` and searches a ChromaDB vector store using cosine similarity. Semantically equivalent queries return cached answers in milliseconds at zero inference cost.
-2. **Intelligent Model Routing** — Classifies query complexity (word count, analytical keywords, technical signals, multi-part questions) to route simple prompts to a fast lightweight model (`qwen2.5:0.5b`) and complex prompts to a more capable model (`qwen2.5:3b`).
-3. **Cost & Latency Tracking** — Logs per-request latency, token usage, model selection, cache hit rate, and estimated cost savings compared to routing every query to the complex model.
+![Dashboard](assets/dashboard-overview.jpg)
 
-## Architecture
+## How it works
 
 ```
-User Query
-    │
-    ▼
-FastAPI Backend (/query)
-    │
-    ▼
-Semantic Cache (ChromaDB + Sentence-Transformers)
-    ├── Cache HIT  (similarity >= threshold) ──► Return cached response ($0.00)
-    └── Cache MISS
-            │
-            ▼
-        Complexity Router
-            ├── Simple Query  ──► qwen2.5:0.5b (fast, low cost)
-            └── Complex Query ──► qwen2.5:3b   (higher capability)
-            │
-            ▼
-        Generate Response ──► Store in Cache & Record Metrics
+Query -> POST /query (FastAPI)
+           |
+           v
+   Semantic cache (ChromaDB + all-MiniLM-L6-v2)
+      |-- similarity >= threshold -> return cached answer
+      |-- miss
+           v
+   Complexity router
+      |-- simple  -> qwen2.5:0.5b
+      |-- complex -> qwen2.5:3b
+           v
+   Generate -> store in cache -> record metrics
 ```
 
-## Dashboard Preview
+### 1. Semantic cache
+Each query is embedded with `all-MiniLM-L6-v2` and compared against stored queries in ChromaDB using cosine similarity. If the best match is above the threshold (default `<value from config.py>`), the stored answer is returned without calling a model.
 
-### Metrics & Query Playground
-![Cost-Aware LLM Router Dashboard Overview](assets/dashboard-overview.jpg)
+Exact-match caching would miss "what is a REST API" vs "explain REST APIs". Embedding similarity catches these, at the cost of occasional wrong hits when two prompts look close but need different answers.
 
-### Live Query Routing & Cost Savings
-![Query Routing Example](assets/query-routing-example.jpg)
+### 2. Complexity routing
+The router scores a prompt using:
+- word count (threshold: `<value>` words)
+- analytical keywords such as `<compare, explain why, analyze, ...>`
+- technical signals such as `<code blocks, ...>`
+- multi-part questions
 
-## Tech Stack
+Prompts above the score go to `qwen2.5:3b`, the rest to `qwen2.5:0.5b`. I used rules instead of a classifier model because a model call to decide which model to call would cost as much as it saves.
 
-| Component | Technology |
+### 3. Tracking
+Every request logs latency, tokens, model used, cache hit or miss, and estimated cost. "Savings" is computed against sending every query to the 3b model. Since Ollama runs locally, there is no real per-token bill, so the cost figure is a relative estimate using `<pricing assumption from tracker.py>`.
+
+## Results
+
+Tested on `<N>` prompts (`<how you made them>`) on `<your machine/CPU/GPU>`:
+
+| Metric | Value |
 |---|---|
-| Language | Python 3.12+ |
-| Package Manager | `uv` |
-| LLM Integration | LangChain + Ollama (`qwen2.5:0.5b`, `qwen2.5:3b`) |
-| Embeddings | Sentence Transformers (`all-MiniLM-L6-v2`) |
-| Vector Store | ChromaDB (cosine similarity) |
-| API & Validation | FastAPI + Pydantic v2 |
-| Frontend | Streamlit |
-| Testing & Linting | Pytest + Ruff |
+| Cache hit rate | `<x%>` |
+| Avg latency, cache hit | `<x ms>` |
+| Avg latency, 0.5b | `<x s>` |
+| Avg latency, 3b | `<x s>` |
+| Queries routed to 0.5b | `<x%>` |
+| Estimated cost reduction | `<x%>` |
 
-## Quick Start
+## Setup
 
-### Prerequisites
-
-- Python 3.12+
-- [uv](https://docs.astral.sh/uv/)
-- [Ollama](https://ollama.ai/) running locally
-
-### Installation
+Requires Python 3.12+, [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.ai/).
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/llm-cost-router.git
+git clone https://github.com/deepesh-14/llm-cost-router.git
 cd llm-cost-router
-
-# Install dependencies
 uv sync
-
-# Pull local Ollama models
 ollama pull qwen2.5:0.5b
 ollama pull qwen2.5:3b
-
-# Configure environment
 cp .env.example .env
 ```
 
-### Run the Application
-
-Start the FastAPI backend and Streamlit dashboard in two terminals:
-
 ```bash
-# Terminal 1: FastAPI backend (http://localhost:8000, docs at /docs)
+# terminal 1: API (docs at http://localhost:8000/docs)
 uv run uvicorn app.api:app --reload
 
-# Terminal 2: Streamlit dashboard (http://localhost:8501)
+# terminal 2: dashboard (http://localhost:8501)
 uv run streamlit run app/frontend.py
 ```
 
-Or run the CLI pipeline demo directly:
+CLI demo: `uv run python main.py`
 
-```bash
-uv run python main.py
-```
+## Configuration
 
-## API Endpoints
+Set in `.env`, and the two thresholds can also be changed at runtime with `PATCH /config`:
 
-| Method | Endpoint | Description |
+| Variable | Default | Meaning |
 |---|---|---|
-| `GET` | `/health` | Service and model liveness check |
-| `POST` | `/query` | Submit a prompt (`query`, optional `use_cache`, `force_model`) |
-| `GET` | `/stats` | Aggregate tracker and semantic cache statistics |
-| `GET` | `/history` | Recent request log entries (`?limit=50`) |
-| `POST` | `/stats/reset` | Reset recorded metrics and history |
-| `DELETE` | `/cache` | Clear all entries from ChromaDB cache |
-| `GET` | `/models` | List configured simple and complex models |
-| `GET` | `/config` | View current router and cache thresholds |
-| `PATCH` | `/config` | Update `cache_similarity_threshold` or `complexity_word_threshold` at runtime |
+| `<CACHE_SIMILARITY_THRESHOLD>` | `<0.xx>` | Minimum cosine similarity for a cache hit |
+| `<COMPLEXITY_WORD_THRESHOLD>` | `<n>` | Word count above which a prompt counts as complex |
+| `<SIMPLE_MODEL>` | `qwen2.5:0.5b` | Model for simple prompts |
+| `<COMPLEX_MODEL>` | `qwen2.5:3b` | Model for complex prompts |
 
-## Project Structure
+## API
 
-```
-llm-cost-router/
-├── app/
-│   ├── __init__.py
-│   ├── api.py          # FastAPI REST endpoints
-│   ├── cache.py        # Semantic cache (ChromaDB + Sentence-Transformers)
-│   ├── config.py       # Pydantic settings loaded from .env
-│   ├── frontend.py     # Streamlit dashboard
-│   ├── llm.py          # LangChain + Ollama model wrappers
-│   ├── router.py       # Complexity classifier & end-to-end routing pipeline
-│   ├── schemas.py      # Pydantic request/response/stats models
-│   └── tracker.py      # Thread-safe cost, token, and latency tracker
-├── assets/
-│   ├── dashboard-overview.jpg
-│   └── query-routing-example.jpg
-├── tests/
-│   ├── test_api.py
-│   ├── test_cache.py
-│   ├── test_config.py
-│   ├── test_llm.py
-│   ├── test_router.py
-│   └── test_tracker.py
-├── main.py             # CLI pipeline demo
-├── pyproject.toml      # Dependencies and tool configuration
-├── .env.example        # Environment variable template
-└── README.md
-```
-
-## Testing
+Main endpoint:
 
 ```bash
-# Fast unit & API tests (no live Ollama calls)
-uv run pytest tests/ -v -m "not slow"
+curl -X POST http://localhost:8000/query \
+  -H "Content-Type: application/json" \
+  -d '{"query": "What is a vector database?"}'
+```
 
-# Full test suite including live Ollama integration tests
-uv run pytest tests/ -v
+Response:
+```json
+<paste a real response from your API here>
+```
 
-# Linter
+Other endpoints: `GET /health`, `/stats`, `/history`, `/models`, `/config`, `PATCH /config`, `POST /stats/reset`, `DELETE /cache`. Full list at `/docs`.
+
+## Project structure
+
+```
+app/
+  api.py        endpoints
+  cache.py      semantic cache
+  config.py     settings from .env
+  frontend.py   Streamlit dashboard
+  llm.py        Ollama model wrappers
+  router.py     complexity scoring and pipeline
+  schemas.py    Pydantic models
+  tracker.py    metrics
+tests/          pytest suite
+main.py         CLI demo
+```
+
+## Tests
+
+```bash
+uv run pytest tests/ -m "not slow"   # no Ollama needed
+uv run pytest tests/                 # includes live model tests
 uv run ruff check .
 ```
+
+## Limitations
+
+- Routing is rule-based, so a short but hard question can go to the 0.5b model and get a weak answer.
+- The cache can return a wrong answer for a similar-looking but different question. `<describe one case you actually saw>`
+- Cost savings are an estimate, not a real bill.
+- Cache entries never expire, so stale answers stay until `DELETE /cache`.
+- `<one more thing you ran into>`
+
+## Possible next steps
+
+- Replace the rule-based router with a small trained classifier and compare quality.
+- Add cache expiry.
+- Add a quality check, for example comparing 0.5b and 3b answers on a sample set.

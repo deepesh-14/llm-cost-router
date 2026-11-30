@@ -1,71 +1,79 @@
+# Semantic cache: remembers past query/answer pairs in ChromaDB and returns an
+# old answer when a new query means roughly the same thing (embedding similarity).
 from __future__ import annotations
 
 import time
 import uuid
-from typing import Any
+from functools import lru_cache
 
 import chromadb
-import numpy as np
 from sentence_transformers import SentenceTransformer
 
 from app.config import settings
 from app.schemas import CacheLookupResult, CacheStats
 
-_EMBEDDER_CACHE: dict[str, SentenceTransformer] = {}
+# Marker for "argument not passed". I can't use None here because
+# persist_dir=None already means "run in memory only".
+_UNSET = object()
 
 
+@lru_cache(maxsize=None)
 def _get_embedder(model_name: str) -> SentenceTransformer:
-    if model_name not in _EMBEDDER_CACHE:
-        _EMBEDDER_CACHE[model_name] = SentenceTransformer(model_name)
-    return _EMBEDDER_CACHE[model_name]
+    # Loading the model takes a few seconds, so load each one only once.
+    return SentenceTransformer(model_name)
 
 
-def cosine_similarity(vec_a: list[float] | np.ndarray, vec_b: list[float] | np.ndarray) -> float:
-    a = np.asarray(vec_a, dtype=np.float32)
-    b = np.asarray(vec_b, dtype=np.float32)
-    denom = float(np.linalg.norm(a) * np.linalg.norm(b))
-    if denom == 0.0:
-        return 0.0
-    return float(np.dot(a, b) / denom)
+def _normalize(text: str) -> str:
+    # Collapse extra spaces/newlines so "hello   world" and "hello world"
+    # produce the same embedding and the same stored text.
+    return " ".join(text.split())
 
 
 class SemanticCache:
-
     def __init__(
         self,
         collection_name: str | None = None,
         similarity_threshold: float | None = None,
         embedding_model: str | None = None,
-        persist_dir: str | None = ...,
+        persist_dir: str | None | object = _UNSET,
     ) -> None:
         self.collection_name = collection_name or settings.cache_collection_name
+        self.embedding_model_name = embedding_model or settings.embedding_model
+
+        # `is None` check instead of `or`, so a threshold of 0.0 is still respected.
         self.similarity_threshold = (
             settings.cache_similarity_threshold
             if similarity_threshold is None
             else similarity_threshold
         )
-        self.embedding_model_name = embedding_model or settings.embedding_model
+
         self.persist_dir = (
-            settings.chroma_persist_dir if persist_dir is ... else persist_dir
+            settings.chroma_persist_dir if persist_dir is _UNSET else persist_dir
         )
 
         self._embedder = _get_embedder(self.embedding_model_name)
 
+        # Tests pass persist_dir=None to get a throwaway in-memory cache.
         if self.persist_dir:
             self._client: chromadb.ClientAPI = chromadb.PersistentClient(
-                path=self.persist_dir
+                path=str(self.persist_dir)
             )
         else:
             self._client = chromadb.EphemeralClient()
 
-        self._collection = self._client.get_or_create_collection(
+        self._collection = self._open_collection()
+
+    def _open_collection(self):
+        # "cosine" tells Chroma to rank by cosine distance, which is
+        # what lookup() converts into a similarity score.
+        return self._client.get_or_create_collection(
             name=self.collection_name,
             metadata={"hnsw:space": "cosine"},
         )
 
     def embed(self, text: str) -> list[float]:
-        normalized = " ".join(text.strip().split())
-        vector = self._embedder.encode(normalized, normalize_embeddings=True)
+        # Normalized vectors make cosine distance behave consistently.
+        vector = self._embedder.encode(_normalize(text), normalize_embeddings=True)
         return vector.tolist()
 
     def lookup(
@@ -73,39 +81,35 @@ class SemanticCache:
         query: str,
         threshold: float | None = None,
     ) -> CacheLookupResult | None:
+        """Return the closest stored answer if it is similar enough, else None."""
+        # Nothing stored yet, so skip the embedding work entirely.
         if self._collection.count() == 0:
             return None
 
-        effective_threshold = (
-            self.similarity_threshold if threshold is None else threshold
-        )
-        query_embedding = self.embed(query)
+        min_similarity = self.similarity_threshold if threshold is None else threshold
 
-        results: dict[str, Any] = self._collection.query(
-            query_embeddings=[query_embedding],
-            n_results=1,
+        results = self._collection.query(
+            query_embeddings=[self.embed(query)],
+            n_results=1,  # only the best match matters
             include=["documents", "metadatas", "distances"],
         )
 
-        distances = results.get("distances") or []
-        documents = results.get("documents") or []
-        metadatas = results.get("metadatas") or []
-
-        if not distances or not distances[0]:
+        # Chroma returns one list per query. We sent one query, so take index 0.
+        distances = (results.get("distances") or [[]])[0]
+        if not distances:
             return None
 
-
-        distance = float(distances[0][0])
-        similarity = round(max(-1.0, min(1.0, 1.0 - distance)), 4)
-
-        if similarity < effective_threshold:
+        # Chroma gives cosine *distance* (0 = identical), so flip it to similarity.
+        # The clamp guards against tiny float errors pushing it past 1.0.
+        similarity = round(max(-1.0, min(1.0, 1.0 - float(distances[0]))), 4)
+        if similarity < min_similarity:
             return None
 
-        matched_query = str(documents[0][0])
-        meta = metadatas[0][0] or {}
+        matched_query = results["documents"][0][0]
+        meta = results["metadatas"][0][0] or {}
 
         return CacheLookupResult(
-            matched_query=matched_query,
+            matched_query=str(matched_query),
             response=str(meta.get("response", "")),
             model_used=str(meta.get("model_used", "unknown")),
             complexity=str(meta.get("complexity", "unknown")),
@@ -118,50 +122,5 @@ class SemanticCache:
         response: str,
         model_used: str,
         complexity: str = "unknown",
-    ) -> str:
-        normalized = " ".join(query.strip().split())
-        entry_id = str(uuid.uuid4())
-        embedding = self.embed(normalized)
-
-        self._collection.add(
-            ids=[entry_id],
-            embeddings=[embedding],
-            documents=[normalized],
-            metadatas=[
-                {
-                    "response": response,
-                    "model_used": model_used,
-                    "complexity": complexity,
-                    "created_at": time.time(),
-                }
-            ],
-        )
-        return entry_id
-
-    def clear(self) -> int:
-        count = self._collection.count()
-        if count > 0:
-            self._client.delete_collection(name=self.collection_name)
-            self._collection = self._client.get_or_create_collection(
-                name=self.collection_name,
-                metadata={"hnsw:space": "cosine"},
-            )
-        return count
-
-    def stats(self) -> CacheStats:
-        return CacheStats(
-            total_entries=self._collection.count(),
-            collection_name=self.collection_name,
-            similarity_threshold=self.similarity_threshold,
-            embedding_model=self.embedding_model_name,
-        )
-
-
-_default_cache: SemanticCache | None = None
-
-
-def get_cache() -> SemanticCache:
-    global _default_cache
-    if _default_cache is None:
-        _default_cache = SemanticCache()
-    return _default_cache
+    ) -> str | None:
+        """Save a query/answer pair.

@@ -18,7 +18,7 @@ def get_llm(model_name: str) -> OllamaLLM:
 simple_llm = get_llm(settings.simple_model)
 complex_llm = get_llm(settings.complex_model)
 
-
+#llm
 def generate_response(
     query: str,
     model_name: str | None = None,

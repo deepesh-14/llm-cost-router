@@ -54,7 +54,7 @@ with st.sidebar:
         st.error(f"Backend Offline ({API_BASE_URL})")
         st.code("uv run uvicorn app.api:app --reload", language="bash")
         st.stop()
-
+#routing method
     st.divider()
     st.subheader("Query Options")
     use_cache = st.checkbox("Enable Semantic Cache", value=True)

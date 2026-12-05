@@ -1,15 +1,16 @@
+#it connects the Semantic cache, complexity classifier(like which model to choose) LLM integration and cost tracker
 from __future__ import annotations
 
-import re
-import time
+import re #expression module
+import time # time related functionality
 
-from app.cache import SemanticCache, get_cache
+from app.cache import SemanticCache, get_cache #for checking the cache things 
 from app.config import settings
-from app.llm import generate_response
+from app.llm import generate_response #to call for the ollama, as ollama directly cant talk 
 from app.schemas import QueryResponse, RoutingDecision, TokenUsage
 from app.tracker import CostTracker, get_tracker
 
-_TECHNICAL_SIGNALS = (
+_TECHNICAL_SIGNALS = ( # characteristics for each requests 
     "```",
     "step by step",
     "step-by-step",
@@ -20,23 +21,24 @@ _TECHNICAL_SIGNALS = (
     "in detail",
 )
 
-
+# core classify complexity
+# This function receives the user's query and returns a RoutingDecision object.
 def classify_complexity(query: str) -> RoutingDecision:
-    normalized = " ".join(query.strip().split())
+    normalized = " ".join(query.strip().split())#Obviously for normalization what else it can be for Removes leading and trailing whitespace also Converts a separate copy of the query to lowercase.
     lowered = normalized.lower()
     words = normalized.split()
-    word_count = len(words)
+    word_count = len(words)# we set it to 20 or 30 to threshold for like complexity thing
 
     matched_keywords = [
         kw
-        for kw in settings.complexity_keyword_list
+        for kw in settings.complexity_keyword_list #reads the keyword list
         if kw and re.search(rf"\b{re.escape(kw)}\b", lowered)
     ]
     matched_signals = [sig for sig in _TECHNICAL_SIGNALS if sig in lowered]
-    question_marks = normalized.count("?")
+    question_marks = normalized.count("?") # multiple questions to be handled by complex model
 
     reasons: list[str] = []
-    if word_count >= settings.complexity_word_threshold:
+    if word_count >= settings.complexity_word_threshold: #calculates the number of resulting elements.
         reasons.append(
             f"word count ({word_count}) >= threshold ({settings.complexity_word_threshold})"
         )
@@ -67,11 +69,11 @@ def classify_complexity(query: str) -> RoutingDecision:
     )
 
 
-def route_and_answer(
+def route_and_answer( #to check which model to be selected. also checking the semantic cache if already the thing is stored in the cache or not
     query: str,
     cache: SemanticCache | None = None,
     tracker: CostTracker | None = None,
-    use_cache: bool = True,
+    use_cache: bool = True,#to use semantic cache or not 
     track: bool = True,
     force_model: str | None = None,
 ) -> QueryResponse:
@@ -135,3 +137,12 @@ def route_and_answer(
         active_tracker.record(result)
 
     return result
+    #architecture will be  
+# user query
+#Initalize cache and tracker 
+#is caching enabled if yes then cache lookup
+#hit or miss thing
+#return and choose complexity
+#force which model to use and generate an answer
+#store response
+#return response

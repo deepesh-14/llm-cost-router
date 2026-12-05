@@ -7,7 +7,7 @@ from app.config import settings
 from app.schemas import QueryResponse, RequestLogEntry, TokenUsage, TrackerStats
 
 
-def estimate_cost(
+def estimate_cost( #model used and token usage and cache hit
     model_used: str,
     token_usage: TokenUsage | None,
     cache_hit: bool,
@@ -37,7 +37,7 @@ def estimate_cost(
 class CostTracker:
 
     def __init__(self) -> None:
-        self._lock = threading.Lock()
+        self._lock = threading.Lock() #we used threading lock to store one record at a time for concurrency 
         self._entries: list[RequestLogEntry] = []
 
     def record(self, response: QueryResponse) -> QueryResponse:
@@ -72,7 +72,7 @@ class CostTracker:
 
         return response
 
-    def stats(self) -> TrackerStats:
+    def stats(self) -> TrackerStats: #reads the tracking record and calculate stats
         with self._lock:
             entries = list(self._entries)
 
@@ -120,7 +120,7 @@ class CostTracker:
             ),
         )
 
-    def history(self, limit: int = 50) -> list[RequestLogEntry]:
+    def history(self, limit: int = 50) -> list[RequestLogEntry]: #will show last logs 
         with self._lock:
             return list(reversed(self._entries[-limit:]))
 

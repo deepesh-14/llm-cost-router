@@ -8,7 +8,7 @@ from app.config import settings
 from app.schemas import ModelInfo, QueryResponse, TokenUsage
 
 
-def get_llm(model_name: str) -> OllamaLLM:
+def get_llm(model_name: str) -> OllamaLLM: #getting the model name and working further for it 
     return OllamaLLM(
         model=model_name,
         base_url=settings.ollama_base_url,
@@ -19,7 +19,7 @@ simple_llm = get_llm(settings.simple_model)
 complex_llm = get_llm(settings.complex_model)
 
 #llm
-def generate_response(
+def generate_response( #this will recieve queries and slected model and work further 
     query: str,
     model_name: str | None = None,
     complexity: str = "unknown",
@@ -31,7 +31,7 @@ def generate_response(
 
     start = time.perf_counter()
     raw_response: str = llm.invoke(query)
-    elapsed_ms = (time.perf_counter() - start) * 1000
+    elapsed_ms = (time.perf_counter() - start) * 1000 #latency timer to check the speed 
 
 
     est_prompt_tokens = max(1, len(query) // 4)
@@ -52,7 +52,7 @@ def generate_response(
     )
 
 
-def list_models() -> list[ModelInfo]:
+def list_models() -> list[ModelInfo]: #list the model info
     return [
         ModelInfo(
             name=settings.simple_model,

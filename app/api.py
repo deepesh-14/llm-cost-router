@@ -1,3 +1,5 @@
+#python cannot directly call for the ollama it will send request through fastapi using http and the fastapi will call the oruter
+#uvicorn willimport this objects and runs it in the server application 
 from __future__ import annotations
 
 from fastapi import FastAPI, Query
@@ -35,7 +37,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-
+#GET is our status endpoint for the query
+#it does not check the ollama dependency if it is working or not its just check model name and fastapi is responding or not 
+#for betterment we will further check for health status
 @app.get("/health")
 def health_check() -> dict[str, str]:
     return {
@@ -44,7 +48,7 @@ def health_check() -> dict[str, str]:
         "complex_model": settings.complex_model,
     }
 
-
+#POST is our primary endpoint for the query
 @app.post("/query", response_model=QueryResponse)
 def submit_query(request: QueryRequest) -> QueryResponse:
     return route_and_answer(
@@ -53,7 +57,8 @@ def submit_query(request: QueryRequest) -> QueryResponse:
         force_model=request.force_model,
     )
 
-
+#CostTracker statistics.
+#SemanticCache statistics.
 @app.get("/stats", response_model=StatsResponse)
 def get_stats() -> StatsResponse:
     return StatsResponse(
@@ -72,7 +77,7 @@ def reset_stats() -> dict[str, str]:
     get_tracker().reset()
     return {"status": "reset"}
 
-
+#to delete the cache values obviously
 @app.delete("/cache")
 def clear_cache() -> dict[str, int]:
     cleared = get_cache().clear()

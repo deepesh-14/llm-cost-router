@@ -3,7 +3,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 
-class QueryRequest(BaseModel):
+class QueryRequest(BaseModel): #Incoming user request
 
     query: str = Field(..., min_length=1, description="The user's question or prompt")
     use_cache: bool = Field(default=True, description="Whether to check/store semantic cache")
@@ -12,7 +12,7 @@ class QueryRequest(BaseModel):
     )
 
 
-class QueryResponse(BaseModel):
+class QueryResponse(BaseModel):# response for the query
 
     query: str = Field(..., description="Original query")
     response: str = Field(..., description="LLM-generated answer")
@@ -40,7 +40,7 @@ class QueryResponse(BaseModel):
     token_usage: TokenUsage | None = Field(default=None, description="Token counts if available")
 
 
-class RoutingDecision(BaseModel):
+class RoutingDecision(BaseModel): #model selection result
 
     complexity: str = Field(..., description="'simple' or 'complex'")
     selected_model: str = Field(..., description="Target Ollama model name")
@@ -49,7 +49,7 @@ class RoutingDecision(BaseModel):
     reasons: list[str] = Field(default_factory=list)
 
 
-class CacheLookupResult(BaseModel):
+class CacheLookupResult(BaseModel): #Cache retrieve
 
     matched_query: str
     response: str
@@ -58,7 +58,7 @@ class CacheLookupResult(BaseModel):
     similarity: float = Field(..., ge=-1.0, le=1.0)
 
 
-class CacheStats(BaseModel):
+class CacheStats(BaseModel): #cache stats
 
     total_entries: int = Field(default=0, ge=0)
     collection_name: str
@@ -66,7 +66,7 @@ class CacheStats(BaseModel):
     embedding_model: str
 
 
-class RequestLogEntry(BaseModel):
+class RequestLogEntry(BaseModel): #request log entry
 
     timestamp: float
     query: str
@@ -81,7 +81,7 @@ class RequestLogEntry(BaseModel):
     cost_saved_usd: float = 0.0
 
 
-class TrackerStats(BaseModel):
+class TrackerStats(BaseModel): #tracker stats
 
     total_requests: int = 0
     cache_hits: int = 0
@@ -99,13 +99,13 @@ class TrackerStats(BaseModel):
     avg_llm_latency_ms: float = 0.0
 
 
-class StatsResponse(BaseModel):
+class StatsResponse(BaseModel): #combined tracker and cache stats
 
     tracker: TrackerStats
     cache: CacheStats
 
 
-class ConfigResponse(BaseModel):
+class ConfigResponse(BaseModel): #Current application configuration
 
     simple_model: str
     complex_model: str
@@ -115,13 +115,13 @@ class ConfigResponse(BaseModel):
     complexity_keywords: list[str]
 
 
-class ConfigUpdateRequest(BaseModel):
+class ConfigUpdateRequest(BaseModel): #runtine threshold updates
 
     cache_similarity_threshold: float | None = Field(default=None, ge=0.0, le=1.0)
     complexity_word_threshold: int | None = Field(default=None, ge=1, le=500)
 
 
-class TokenUsage(BaseModel):
+class TokenUsage(BaseModel): #estimated token info
 
     prompt_tokens: int = Field(default=0, ge=0)
     completion_tokens: int = Field(default=0, ge=0)
